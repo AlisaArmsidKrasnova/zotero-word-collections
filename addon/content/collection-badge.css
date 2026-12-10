@@ -1,5 +1,6 @@
 /* Solid dot on the icon of collections that are synced with a Word document.
-   The original icon is left alone, so this works with every theme. */
+   The original icon is left alone, so this works with every theme. The blue
+   is the same as the outline of Zotero's collection folder icon. */
 .icon-css.wc-synced {
 	position: relative;
 	overflow: visible;
@@ -8,14 +9,20 @@
 .icon-css.wc-synced::after {
 	content: "";
 	position: absolute;
-	right: -3px;
-	bottom: -3px;
-	width: 9px;
-	height: 9px;
+	right: -2px;
+	bottom: -2px;
+	width: 7px;
+	height: 7px;
 	border-radius: 50%;
-	background: #2b79d1;
+	background: #4072e5;
 	box-shadow: 0 0 0 1px var(--material-background, Canvas);
 	pointer-events: none;
+}
+
+/* The folder icon turns white on a selected row in a focused tree; so does the dot */
+.virtualized-table:focus-within .row.selected .icon-css.wc-synced:not(.wc-warning)::after {
+	background: white;
+	box-shadow: none;
 }
 
 /* Document not found or needs attention */
