@@ -1,0 +1,20 @@
+<vbox id="word-collections-prefpane" onload="Zotero.WordCollections.PrefPane.init(this)">
+	<html:style>
+		.wc-table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+		.wc-table th, .wc-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--fill-quinary, #ddd); vertical-align: middle; }
+		.wc-table th { font-weight: 600; }
+		.wc-actions { white-space: nowrap; }
+		.wc-actions button { margin-inline-end: 4px; }
+		.wc-empty, .wc-help { color: var(--fill-secondary, #666); }
+	</html:style>
+	<groupbox>
+		<label><html:h2>Linked Word documents</html:h2></label>
+		<html:p class="wc-help">Documents listed here are checked every minute while Zotero is open.
+			A collection updates after you save the document in Word. Hover over a status to see details,
+			including references that were not found in your library.</html:p>
+		<html:div id="wc-links"/>
+		<hbox>
+			<button id="wc-sync-all" label="Sync All Now"/>
+		</hbox>
+	</groupbox>
+</vbox>

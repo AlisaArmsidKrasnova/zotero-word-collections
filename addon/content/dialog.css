@@ -1,0 +1,12 @@
+.wc-dialog { padding: 4px 8px; min-width: 520px; }
+.wc-dialog fieldset { border: 1px solid var(--fill-quinary, #ccc); border-radius: 5px; margin: 0 0 10px; padding: 6px 10px 10px; }
+.wc-dialog legend { font-weight: 600; padding: 0 4px; }
+.wc-row { display: flex; gap: 6px; align-items: center; }
+.wc-row input[type="text"] { flex: 1; min-width: 0; }
+.wc-radio { display: flex; gap: 6px; align-items: center; margin: 5px 0; }
+.wc-indent { margin: 2px 0 6px 24px; }
+.wc-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+#wc-existing, #wc-parent { min-width: 300px; }
+.wc-note { color: var(--fill-secondary, #666); font-size: 0.92em; margin: 6px 0 0; }
+.wc-disabled { opacity: 0.55; }
+.wc-error { color: #c0392b; margin: 4px 0 0; }

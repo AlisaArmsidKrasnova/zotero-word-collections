@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<?xml-stylesheet href="chrome://global/skin/"?>
+<?xml-stylesheet href="chrome://zotero/skin/zotero.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero/skin/overlay.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero-platform/content/overlay.css"?>
+<?xml-stylesheet href="chrome://zotero-platform/content/zotero.css"?>
+<?xml-stylesheet href="chrome://zotero-word-collections/content/dialog.css" type="text/css"?>
+
+<window
+	xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+	xmlns:html="http://www.w3.org/1999/xhtml"
+	id="word-collections-dialog"
+	class="zotero-dialog"
+	title="Collection from Word Document"
+	width="560"
+	onload="WordCollectionsDialog.onLoad()"
+>
+	<script>
+		Services.scriptloader.loadSubScript('chrome://zotero/content/include.js', this);
+		Services.scriptloader.loadSubScript('chrome://zotero-word-collections/content/linkDialog.js', this);
+	</script>
+
+	<dialog buttons="cancel,accept" buttonlabelaccept="Import">
+		<html:div class="wc-dialog">
+			<html:fieldset>
+				<html:legend>Word document</html:legend>
+				<html:div class="wc-row">
+					<html:input id="wc-path" type="text" readonly="readonly" placeholder="Choose a saved .docx file"/>
+					<html:button id="wc-browse" type="button">Browse…</html:button>
+				</html:div>
+			</html:fieldset>
+
+			<html:fieldset>
+				<html:legend>Collection</html:legend>
+				<html:label class="wc-radio">
+					<html:input type="radio" name="wc-target" id="wc-target-new" value="new" checked="checked"/>
+					New collection
+				</html:label>
+				<html:div class="wc-indent" id="wc-new-box">
+					<html:div class="wc-grid">
+						<html:label for="wc-name">Name</html:label>
+						<html:input id="wc-name" type="text"/>
+						<html:label for="wc-parent">Create in</html:label>
+						<menulist id="wc-parent" native="true"><menupopup/></menulist>
+					</html:div>
+				</html:div>
+
+				<html:label class="wc-radio">
+					<html:input type="radio" name="wc-target" id="wc-target-existing" value="existing"/>
+					Add to existing collection
+				</html:label>
+				<html:div class="wc-indent" id="wc-existing-box">
+					<menulist id="wc-existing" native="true"><menupopup/></menulist>
+				</html:div>
+			</html:fieldset>
+
+			<html:fieldset>
+				<html:legend>Sync</html:legend>
+				<html:label class="wc-radio">
+					<html:input type="checkbox" id="wc-sync"/>
+					Keep the collection synced with this document (Word to Zotero only)
+				</html:label>
+				<html:div class="wc-indent" id="wc-mode-box">
+					<html:label class="wc-radio">
+						<html:input type="radio" name="wc-mode" id="wc-mode-add" value="add" checked="checked"/>
+						Add only: new citations are added, nothing is removed
+					</html:label>
+					<html:label class="wc-radio">
+						<html:input type="radio" name="wc-mode" id="wc-mode-mirror" value="mirror"/>
+						Mirror: citations deleted in Word are also removed from the collection
+					</html:label>
+					<html:p class="wc-note">
+						Mirror only removes items that the sync added, never items you added by hand.
+						Items are removed from the collection only, never from your library.
+						Changes are picked up after you save the document in Word.
+					</html:p>
+				</html:div>
+			</html:fieldset>
+			<html:p id="wc-error" class="wc-error" hidden="hidden"/>
+		</html:div>
+	</dialog>
+</window>
