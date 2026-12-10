@@ -1,6 +1,5 @@
-/* Badge on the icon of collections that are synced with a Word document.
-   The class is added by the plugin; it works with every theme because the
-   original icon is left alone and the badge is drawn on top of it. */
+/* Solid dot on the icon of collections that are synced with a Word document.
+   The original icon is left alone, so this works with every theme. */
 .icon-css.wc-synced {
 	position: relative;
 	overflow: visible;
@@ -11,13 +10,15 @@
 	position: absolute;
 	right: -3px;
 	bottom: -3px;
-	width: 10px;
-	height: 10px;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: #2b79d1;
+	box-shadow: 0 0 0 1px var(--material-background, Canvas);
 	pointer-events: none;
-	background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><circle cx='6' cy='6' r='6' fill='%232b579a'/><circle cx='6' cy='6' r='5.4' fill='none' stroke='white' stroke-width='0.8'/><path d='M3.4 4.5A3 3 0 0 1 8.6 4.5M8.6 7.5A3 3 0 0 1 3.4 7.5' fill='none' stroke='white' stroke-width='1.1' stroke-linecap='round'/><path d='M9 2.8L8.7 4.7 6.9 4.3M3 9.2L3.3 7.3 5.1 7.7' fill='none' stroke='white' stroke-width='1' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
 }
 
 /* Document not found or needs attention */
 .icon-css.wc-synced.wc-warning::after {
-	background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><circle cx='6' cy='6' r='6' fill='%23d9822b'/><circle cx='6' cy='6' r='5.4' fill='none' stroke='white' stroke-width='0.8'/><path d='M6 3v3.5' stroke='white' stroke-width='1.4' stroke-linecap='round'/><circle cx='6' cy='8.6' r='0.9' fill='white'/></svg>");
+	background: #e8890c;
 }

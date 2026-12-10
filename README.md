@@ -18,7 +18,7 @@ A Zotero 10 plugin that:
 - **Tools > New Collection from Word Document…** opens the import dialog.
 - **Right-click a collection > Add Citations from Word Document…** opens the same dialog with that collection selected.
 - **Right-click a collection > Export PDFs to ZIP…** If the collection has subcollections, you can choose to include them.
-- **Synced collections** show a small blue badge on their icon (orange if the document can't be found). Hover over it to see the document name and sync mode.
+- **Synced collections** show a small solid blue dot on their icon (orange if the document can't be found). Hover over it to see the document name and sync mode.
 - **Right-click a synced collection > Linked Word Document** to open the document, show it in its folder, sync now, relink a moved or renamed document, or stop syncing.
 - **Zotero Settings > Word Collections** lists linked documents. You can change the sync mode, sync now, relink a moved or renamed document, or unlink.
 

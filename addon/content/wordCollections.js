@@ -208,7 +208,8 @@ WordCollections = {
 	// ---------------------------------------------------------------- menus
 
 	registerMenus() {
-		const icon = name => this.rootURI + "content/icons/" + name + ".svg";
+		// Zotero's own menu icon set, so the items look like the built-in ones
+		const icon = name => "chrome://zotero/skin/16/universal/" + name + ".svg";
 		const singleCollection = (context) => {
 			const rows = context.collectionTreeRows || [];
 			return rows.length === 1 && rows[0].isCollection() ? rows[0].ref : null;
@@ -228,7 +229,7 @@ WordCollections = {
 				{
 					menuType: "menuitem",
 					l10nID: "wc-menu-from-word",
-					icon: icon("word"),
+					icon: icon("new-collection"),
 					onCommand: () => this.openLinkDialog(Zotero.getMainWindow(), null)
 				},
 				{
@@ -248,7 +249,7 @@ WordCollections = {
 				{
 					menuType: "menuitem",
 					l10nID: "wc-menu-add-from-word",
-					icon: icon("word"),
+					icon: icon("new-collection"),
 					onShowing: (event, context) => context.setVisible(!!singleCollection(context)),
 					onCommand: (event, context) => {
 						const collection = singleCollection(context);
@@ -258,24 +259,24 @@ WordCollections = {
 				{
 					menuType: "submenu",
 					l10nID: "wc-menu-linked",
-					icon: icon("sync"),
+					icon: icon("link"),
 					onShowing: (event, context) => {
 						const c = singleCollection(context);
 						context.setVisible(!!c && this.getLinksForCollection(c).length > 0);
 					},
 					menus: [
-						{ menuType: "menuitem", l10nID: "wc-menu-open-doc", icon: icon("word"), onCommand: act("open") },
-						{ menuType: "menuitem", l10nID: "wc-menu-show-doc", icon: icon("folder"), onCommand: act("show") },
+						{ menuType: "menuitem", l10nID: "wc-menu-open-doc", icon: icon("page"), onCommand: act("open") },
+						{ menuType: "menuitem", l10nID: "wc-menu-show-doc", icon: icon("folder-open"), onCommand: act("show") },
 						{ menuType: "menuitem", l10nID: "wc-menu-sync-doc", icon: icon("sync"), onCommand: act("sync") },
 						{ menuType: "separator" },
-						{ menuType: "menuitem", l10nID: "wc-menu-relink-doc", icon: icon("link"), onCommand: act("relink") },
-						{ menuType: "menuitem", l10nID: "wc-menu-stop-sync", icon: icon("stop"), onCommand: act("stop") }
+						{ menuType: "menuitem", l10nID: "wc-menu-relink-doc", icon: icon("refresh"), onCommand: act("relink") },
+						{ menuType: "menuitem", l10nID: "wc-menu-stop-sync", icon: icon("unlink"), onCommand: act("stop") }
 					]
 				},
 				{
 					menuType: "menuitem",
 					l10nID: "wc-menu-export-zip",
-					icon: icon("zip"),
+					icon: icon("export"),
 					onShowing: (event, context) => context.setVisible(!!singleCollection(context)),
 					onCommand: (event, context) => {
 						const collection = singleCollection(context);
