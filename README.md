@@ -54,3 +54,7 @@ scripts/release.sh 0.3.0
 This sets the version in `addon/manifest.json`, runs the tests, commits, tags `v0.3.0` and pushes. GitHub Actions (`.github/workflows/release.yml`) then builds the `.xpi`, creates the GitHub release and writes `update.json` with the new version and file hash. Installed copies of the plugin check `update.json` and update themselves. The repository must be public for this to work.
 
 When a new Zotero major version comes out and the plugin still works, raise `strict_max_version` (for example to `11.0.*`) in `addon/manifest.json` and in `update.json`, then release.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
