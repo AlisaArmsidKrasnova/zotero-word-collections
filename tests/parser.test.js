@@ -81,3 +81,25 @@ test("parses user, local and group item URIs", () => {
 	assert.deepEqual(P.parseItemURI("http://zotero.org/users/local/aBcD1234/items/EDCNMKWI"), { type: "user", key: "EDCNMKWI" });
 	assert.deepEqual(P.parseItemURI("http://zotero.org/groups/42/items/EDCNMKWI"), { type: "group", groupID: 42, key: "EDCNMKWI" });
 });
+
+test("recognises a renamed document by the citations it still has", () => {
+	const old = ["AAAAAAAA", "BBBBBBBB", "CCCCCCCC", "DDDDDDDD"];
+	assert.equal(P.containment(old, old), 1);
+	assert.equal(P.containment(old, [...old, "EEEEEEEE"]), 1); // gained a citation since
+	assert.equal(P.containment(old, ["AAAAAAAA", "BBBBBBBB"]), 0.5);
+	assert.equal(P.containment(old, ["ZZZZZZZZ"]), 0);
+	assert.equal(P.containment([], old), 0);
+});
+
+test("only accepts a moved-document candidate that is clearly the best", () => {
+	assert.equal(P.pickBestCandidate([{ path: "a", containment: 0.3 }]), null);
+	assert.equal(P.pickBestCandidate([{ path: "a", containment: 0.9 }, { path: "b", containment: 0.1 }]).path, "a");
+	// two similar drafts: don't guess
+	assert.equal(P.pickBestCandidate([{ path: "a", containment: 0.9 }, { path: "b", containment: 0.8 }]), null);
+});
+
+test("refKeys lists each cited item once", () => {
+	const xml = doc(field("ADDIN ZOTERO_ITEM CSL_CITATION " + cite("a", ["AAAAAAAA", "BBBBBBBB"]))
+		+ field("ADDIN ZOTERO_ITEM CSL_CITATION " + cite("b", ["BBBBBBBB"])));
+	assert.deepEqual(P.refKeys(P.parseParts({ "word/document.xml": xml })).sort(), ["AAAAAAAA", "BBBBBBBB"]);
+});

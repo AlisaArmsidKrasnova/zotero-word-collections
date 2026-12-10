@@ -13,6 +13,8 @@ WordCollections = {
 	_timer: null,
 	_syncing: false,
 	_menuIDs: [],
+	_linkIndex: new Map(),
+	_linksObserver: null,
 
 	init({ id, version, rootURI, parser }) {
 		this.id = id;
@@ -27,6 +29,14 @@ WordCollections = {
 	},
 
 	async startup() {
+		this.rebuildLinkIndex();
+		this._linksObserver = {
+			observe: () => {
+				this.rebuildLinkIndex();
+				this.refreshCollectionTrees();
+			}
+		};
+		Services.obs.addObserver(this._linksObserver, "word-collections-links-changed");
 		this.registerMenus();
 		Zotero.PreferencePanes.register({
 			pluginID: this.id,
@@ -64,25 +74,150 @@ WordCollections = {
 			catch (e) {}
 		}
 		this._menuIDs = [];
+		if (this._linksObserver) {
+			Services.obs.removeObserver(this._linksObserver, "word-collections-links-changed");
+			this._linksObserver = null;
+		}
 		for (const win of Zotero.getMainWindows()) this.removeFromWindow(win);
 		delete Zotero.WordCollections;
 	},
 
 	addToWindow(window) {
+		const doc = window.document;
 		window.MozXULElement.insertFTLIfNeeded("zotero-word-collections.ftl");
+		if (!doc.getElementById("word-collections-style")) {
+			const link = doc.createElement("link");
+			link.id = "word-collections-style";
+			link.rel = "stylesheet";
+			link.type = "text/css";
+			link.href = this.rootURI + "content/collection-badge.css";
+			doc.documentElement.appendChild(link);
+		}
+		this.patchCollectionTree(window).catch(e => Zotero.logError(e));
 	},
 
 	removeFromWindow(window) {
-		const link = window.document.querySelector('[href="zotero-word-collections.ftl"]');
-		if (link) link.remove();
+		const doc = window.document;
+		const ftl = doc.querySelector('[href="zotero-word-collections.ftl"]');
+		if (ftl) ftl.remove();
+		const style = doc.getElementById("word-collections-style");
+		if (style) style.remove();
+		this.unpatchCollectionTree(window);
+	},
+
+	// ---------------------------------------------------------------- synced-collection badge
+
+	/**
+	 * Zotero has no API for collection icons, so the collection tree's icon
+	 * builder is wrapped on the tree instance. It adds a class that the
+	 * stylesheet turns into a small badge on the icon. Removing the wrapper
+	 * restores the original behaviour.
+	 */
+	async patchCollectionTree(win) {
+		try {
+			await Zotero.uiReadyPromise;
+		}
+		catch (e) {}
+		let view = win.ZoteroPane && win.ZoteroPane.collectionsView;
+		for (let i = 0; !view && i < 50; i++) {
+			await Zotero.Promise.delay(200);
+			view = win.ZoteroPane && win.ZoteroPane.collectionsView;
+		}
+		if (!view || view._wcPatched) return;
+		const original = view._getIcon;
+		const wc = this;
+		view._getIcon = function (index) {
+			const icon = original.call(this, index);
+			try {
+				wc.decorateIcon(this, index, icon);
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+			return icon;
+		};
+		view._wcPatched = true;
+		if (view.tree) view.tree.invalidate();
+	},
+
+	unpatchCollectionTree(win) {
+		try {
+			const view = win.ZoteroPane && win.ZoteroPane.collectionsView;
+			if (view && view._wcPatched) {
+				delete view._getIcon;
+				delete view._wcPatched;
+				if (view.tree) view.tree.invalidate();
+			}
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	},
+
+	refreshCollectionTrees() {
+		for (const win of Zotero.getMainWindows()) {
+			try {
+				const view = win.ZoteroPane && win.ZoteroPane.collectionsView;
+				if (view && view.tree) view.tree.invalidate();
+			}
+			catch (e) {}
+		}
+	},
+
+	decorateIcon(view, index, icon) {
+		const row = view.getRow(index);
+		if (!row || !row.isCollection || !row.isCollection()) return;
+		const links = this.getLinksForCollection(row.ref);
+		if (!links.length) return;
+		icon.classList.add("wc-synced");
+		const lines = [];
+		let problem = false;
+		for (const l of links) {
+			const name = PathUtils.filename(l.path);
+			if (l.status === "file-missing") {
+				problem = true;
+				lines.push(`Word document not found: ${name}`);
+			}
+			else if (l.status === "error" || l.status === "warning") {
+				problem = true;
+				lines.push(`Synced with Word: ${name} (needs attention)`);
+			}
+			else {
+				lines.push(`Synced with Word: ${name} (${l.mode === "mirror" ? "mirror" : "add only"})`);
+			}
+		}
+		if (problem) icon.classList.add("wc-warning");
+		icon.title = lines.join("\n");
+	},
+
+	rebuildLinkIndex() {
+		const index = new Map();
+		for (const l of this.getLinks()) {
+			if (!l.sync) continue;
+			const key = l.libraryID + "/" + l.collectionKey;
+			if (!index.has(key)) index.set(key, []);
+			index.get(key).push(l);
+		}
+		this._linkIndex = index;
+	},
+
+	getLinksForCollection(collection) {
+		return this._linkIndex.get(collection.libraryID + "/" + collection.key) || [];
 	},
 
 	// ---------------------------------------------------------------- menus
 
 	registerMenus() {
+		const icon = name => this.rootURI + "content/icons/" + name + ".svg";
 		const singleCollection = (context) => {
 			const rows = context.collectionTreeRows || [];
 			return rows.length === 1 && rows[0].isCollection() ? rows[0].ref : null;
+		};
+		const act = action => (event, context) => {
+			const collection = singleCollection(context);
+			if (collection) {
+				this.collectionMenuAction(action, collection).catch(e => this.showError(e));
+			}
 		};
 
 		this._menuIDs.push(Zotero.MenuManager.registerMenu({
@@ -93,11 +228,13 @@ WordCollections = {
 				{
 					menuType: "menuitem",
 					l10nID: "wc-menu-from-word",
+					icon: icon("word"),
 					onCommand: () => this.openLinkDialog(Zotero.getMainWindow(), null)
 				},
 				{
 					menuType: "menuitem",
 					l10nID: "wc-menu-sync-now",
+					icon: icon("sync"),
 					onCommand: () => this.syncAll({ quiet: false, force: true }).catch(e => this.showError(e))
 				}
 			]
@@ -111,6 +248,7 @@ WordCollections = {
 				{
 					menuType: "menuitem",
 					l10nID: "wc-menu-add-from-word",
+					icon: icon("word"),
 					onShowing: (event, context) => context.setVisible(!!singleCollection(context)),
 					onCommand: (event, context) => {
 						const collection = singleCollection(context);
@@ -118,8 +256,26 @@ WordCollections = {
 					}
 				},
 				{
+					menuType: "submenu",
+					l10nID: "wc-menu-linked",
+					icon: icon("sync"),
+					onShowing: (event, context) => {
+						const c = singleCollection(context);
+						context.setVisible(!!c && this.getLinksForCollection(c).length > 0);
+					},
+					menus: [
+						{ menuType: "menuitem", l10nID: "wc-menu-open-doc", icon: icon("word"), onCommand: act("open") },
+						{ menuType: "menuitem", l10nID: "wc-menu-show-doc", icon: icon("folder"), onCommand: act("show") },
+						{ menuType: "menuitem", l10nID: "wc-menu-sync-doc", icon: icon("sync"), onCommand: act("sync") },
+						{ menuType: "separator" },
+						{ menuType: "menuitem", l10nID: "wc-menu-relink-doc", icon: icon("link"), onCommand: act("relink") },
+						{ menuType: "menuitem", l10nID: "wc-menu-stop-sync", icon: icon("stop"), onCommand: act("stop") }
+					]
+				},
+				{
 					menuType: "menuitem",
 					l10nID: "wc-menu-export-zip",
+					icon: icon("zip"),
 					onShowing: (event, context) => context.setVisible(!!singleCollection(context)),
 					onCommand: (event, context) => {
 						const collection = singleCollection(context);
@@ -148,6 +304,7 @@ WordCollections = {
 
 	saveLinks(links) {
 		Zotero.Prefs.set(this.PREF_LINKS, JSON.stringify(links), true);
+		this.rebuildLinkIndex();
 		Services.obs.notifyObservers(null, "word-collections-links-changed");
 	},
 
@@ -163,8 +320,12 @@ WordCollections = {
 		this.saveLinks(this.getLinks().filter(l => l.id !== linkID));
 	},
 
+	normPath(p) {
+		return Zotero.isWin ? p.toLowerCase() : p;
+	},
+
 	samePath(a, b) {
-		return Zotero.isWin ? a.toLowerCase() === b.toLowerCase() : a === b;
+		return this.normPath(a) === this.normPath(b);
 	},
 
 	getCollectionForLink(link) {
@@ -422,6 +583,7 @@ WordCollections = {
 
 		if (link) {
 			const stat = await IOUtils.stat(opts.path);
+			link.refKeys = this.parser.refKeys(parsed);
 			link.lastMtime = stat.lastModified;
 			link.lastSync = Date.now();
 			link.status = result.warning ? "warning" : "ok";
@@ -532,8 +694,23 @@ WordCollections = {
 			stat = await IOUtils.stat(link.path);
 		}
 		catch (e) {
+			// Look for a renamed or moved copy when the file first goes missing,
+			// and whenever the person asks for a sync themselves
+			if (link.status !== "file-missing" || force) {
+				const relinked = await this.handleMissingDocument(link, { interactive: force });
+				if (relinked) {
+					const fresh = this.getLinks().find(l => l.id === link.id);
+					return fresh ? this.syncLink(fresh, { force: true }) : null;
+				}
+			}
+			// handleMissingDocument may have stored declined candidates on a newer copy
+			const latest = this.freshLink(link);
+			if (latest) link.declined = latest.declined;
 			const isNew = setStatus("file-missing", "The document was moved, renamed or deleted.");
-			return { problem: isNew, text: `${fileName}: document not found (moved or renamed?)` };
+			return {
+				problem: isNew,
+				text: `${fileName}: document not found. Right-click the collection > Linked Word Document > Relink.`
+			};
 		}
 
 		// Only re-read the document when Word has saved it since the last sync
@@ -556,6 +733,7 @@ WordCollections = {
 		const result = await this.applyToCollection(collection, found, link, parsed);
 		result.unmatched = unmatched;
 
+		link.refKeys = this.parser.refKeys(parsed);
 		link.lastMtime = stat.lastModified;
 		link.lastSync = Date.now();
 		link.status = result.warning ? "warning" : "ok";
@@ -590,6 +768,273 @@ WordCollections = {
 	showError(e) {
 		Zotero.logError(e);
 		Services.prompt.alert(Zotero.getMainWindow(), this.TITLE, "Something went wrong:\n\n" + (e.message || e));
+	},
+
+	// ---------------------------------------------------------------- linked document actions
+
+	/**
+	 * Ask which linked document to act on when a collection has several.
+	 */
+	chooseLinks(win, links, text, allowAll) {
+		if (links.length === 1) return links;
+		const names = links.map(l => PathUtils.filename(l.path));
+		if (allowAll) names.push("All of them");
+		const sel = {};
+		if (!Services.prompt.select(win, this.TITLE, text, names, sel)) return [];
+		if (allowAll && sel.value === links.length) return links;
+		return [links[sel.value]];
+	},
+
+	freshLink(link) {
+		return this.getLinks().find(l => l.id === link.id) || null;
+	},
+
+	/**
+	 * The document's path if the file is there. If it is not, look for a moved
+	 * copy and, failing that, offer to choose it.
+	 */
+	async existingPath(link) {
+		if (await IOUtils.exists(link.path)) return link.path;
+		if (!(await this.handleMissingDocument(link, { interactive: true }))) return null;
+		const fresh = this.freshLink(link);
+		return fresh && (await IOUtils.exists(fresh.path)) ? fresh.path : null;
+	},
+
+	async collectionMenuAction(action, collection) {
+		const win = Zotero.getMainWindow();
+		const links = this.getLinksForCollection(collection);
+		if (!links.length) return;
+
+		switch (action) {
+			case "open":
+			case "show": {
+				const [link] = this.chooseLinks(win, links, "Which document?", false);
+				if (!link) return;
+				const path = await this.existingPath(link);
+				if (!path) return;
+				if (action === "open") Zotero.launchFile(path);
+				else await Zotero.File.reveal(path);
+				break;
+			}
+			case "sync": {
+				const lines = [];
+				for (const l of links) {
+					const s = await this.syncLink(this.freshLink(l) || l, { force: true });
+					if (s) lines.push(s.text);
+				}
+				Services.prompt.alert(win, this.TITLE, lines.join("\n") || "Nothing to do.");
+				break;
+			}
+			case "relink": {
+				const [link] = this.chooseLinks(win, links, "Relink which document?", false);
+				if (link) await this.relinkInteractive(win, link);
+				break;
+			}
+			case "stop": {
+				const chosen = this.chooseLinks(win, links, "Stop syncing with which document?", true);
+				if (!chosen.length) return;
+				const names = chosen.map(l => PathUtils.filename(l.path)).join(", ");
+				const ok = Services.prompt.confirm(win, this.TITLE,
+					`Stop syncing "${collection.name}" with ${names}?\n\n`
+					+ "The collection and its items stay as they are. Changes in Word will no longer be picked up.");
+				if (!ok) return;
+				for (const l of chosen) this.removeLink(l.id);
+				break;
+			}
+		}
+	},
+
+	// ---------------------------------------------------------------- moved or renamed documents
+
+	applyNewPath(linkID, newPath) {
+		const l = this.getLinks().find(x => x.id === linkID);
+		if (!l) return;
+		l.path = newPath;
+		l.lastMtime = 0; // read it again at the next sync
+		l.status = "ok";
+		l.message = "";
+		l.declined = [];
+		this.updateLink(l);
+	},
+
+	/**
+	 * Called when a linked document can't be found. Looks nearby for a renamed
+	 * or moved copy. Resolves to true if the link now points to a document.
+	 */
+	async handleMissingDocument(link, { interactive }) {
+		const win = Zotero.getMainWindow();
+		const name = PathUtils.filename(link.path);
+		let found = null;
+		try {
+			found = await this.findMovedDocument(link);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+
+		if (found) {
+			const newName = PathUtils.filename(found.path);
+			if (found.confidence === "exact") {
+				this.applyNewPath(link.id, found.path);
+				this.notify([`${name} was moved or renamed. Now synced with ${newName}.`]);
+				return true;
+			}
+			const ok = Services.prompt.confirm(win, this.TITLE,
+				`${name} was not found.\n\n${newName} (in ${PathUtils.parent(found.path)}) cites the same references.\n\n`
+				+ "Is this the same document? OK keeps the sync going with it.");
+			if (ok) {
+				this.applyNewPath(link.id, found.path);
+				return true;
+			}
+			const l = this.freshLink(link);
+			if (l) {
+				l.declined = [...(l.declined || []), found.path];
+				this.updateLink(l);
+			}
+		}
+
+		if (interactive) {
+			const choose = Services.prompt.confirm(win, this.TITLE,
+				`${name} was not found and no moved copy could be located automatically.\n\nChoose the document yourself?`);
+			if (choose) return this.relinkInteractive(win, link, { sync: false });
+		}
+		return false;
+	},
+
+	/**
+	 * Look near the old location for the same document under another name or
+	 * in another folder. Renaming or moving a file keeps its modification time,
+	 * which is the strongest hint. Otherwise documents modified since are
+	 * compared by the references they cite.
+	 * @return {Promise<{path: string, confidence: 'exact'|'likely'}|null>}
+	 */
+	async findMovedDocument(link) {
+		const keys = link.refKeys || [];
+		const oldDir = PathUtils.parent(link.path);
+		const oldNorm = this.normPath(link.path);
+		const others = new Set(this.getLinks().filter(l => l.id !== link.id).map(l => this.normPath(l.path)));
+		const declined = new Set((link.declined || []).map(p => this.normPath(p)));
+
+		// First folder at or above the old one that still exists
+		let root = oldDir;
+		for (let up = 0; root && up < 3 && !(await IOUtils.exists(root)); up++) {
+			root = PathUtils.parent(root);
+		}
+		if (!root || !(await IOUtils.exists(root))) return null;
+
+		const files = [];
+		const seen = new Set();
+		await this.scanForDocx(root, 2, files, seen);
+		if (root === oldDir && PathUtils.parent(oldDir)) await this.scanForDocx(PathUtils.parent(oldDir), 1, files, seen);
+
+		const candidates = files.filter((f) => {
+			const n = this.normPath(f.path);
+			return n !== oldNorm && !others.has(n) && !declined.has(n);
+		});
+		if (!candidates.length) return null;
+
+		const score = async (c) => {
+			try {
+				return this.parser.containment(keys, this.parser.refKeys(await this.parseDocument(c.path)));
+			}
+			catch (e) {
+				return -1;
+			}
+		};
+
+		if (link.lastMtime) {
+			const same = candidates.filter(c => c.mtime === link.lastMtime);
+			const verified = [];
+			for (const c of same) {
+				if (!keys.length || (await score(c)) >= 0.8) verified.push(c);
+			}
+			if (verified.length === 1) return { path: verified[0].path, confidence: "exact" };
+			if (verified.length > 1) {
+				const sameFolder = verified.find(c => PathUtils.parent(c.path) === oldDir);
+				return { path: (sameFolder || verified[0]).path, confidence: "likely" };
+			}
+		}
+
+		if (!keys.length) return null;
+		const recent = candidates.filter(c => c.mtime >= (link.lastMtime || 0))
+			.sort((a, b) => b.mtime - a.mtime)
+			.slice(0, 40);
+		const scored = [];
+		for (const c of recent) scored.push({ path: c.path, containment: await score(c) });
+		const best = this.parser.pickBestCandidate(scored);
+		return best ? { path: best.path, confidence: "likely" } : null;
+	},
+
+	async scanForDocx(dir, depth, files, seen) {
+		if (seen.has(dir) || seen.size > 80 || files.length > 400) return;
+		seen.add(dir);
+		let children;
+		try {
+			children = await IOUtils.getChildren(dir);
+		}
+		catch (e) {
+			return;
+		}
+		if (children.length > 3000) return;
+		const subdirs = [];
+		for (const p of children) {
+			const name = PathUtils.filename(p);
+			let st;
+			try {
+				st = await IOUtils.stat(p);
+			}
+			catch (e) {
+				continue;
+			}
+			if (st.type === "directory") {
+				if (depth > 0 && !/^[.$]/.test(name) && name !== "node_modules") subdirs.push(p);
+			}
+			else if (/\.docx$/i.test(name) && !name.startsWith("~$") && st.size < 100e6) {
+				files.push({ path: p, mtime: st.lastModified });
+			}
+		}
+		for (const d of subdirs) await this.scanForDocx(d, depth - 1, files, seen);
+	},
+
+	async relinkInteractive(win, link, { sync = true } = {}) {
+		const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
+		const fp = new FilePicker();
+		fp.init(win, "Choose the moved or renamed Word document", fp.modeOpen);
+		fp.appendFilter("Word documents", "*.docx");
+		const rv = await fp.show();
+		if (rv !== fp.returnOK) return false;
+		return this.relinkTo(win, link, fp.file, { sync });
+	},
+
+	/**
+	 * Point a link at another file. Asks first if the file cites none of the
+	 * references of the old document, since mirror mode would then remove the
+	 * items that the sync added earlier.
+	 */
+	async relinkTo(win, link, newPath, { sync = true } = {}) {
+		let parsed;
+		try {
+			parsed = await this.parseDocument(newPath);
+		}
+		catch (e) {
+			Services.prompt.alert(win, this.TITLE, "That file could not be read as a Word document.\n\n" + (e.message || e));
+			return false;
+		}
+		const current = this.freshLink(link) || link;
+		if ((current.refKeys || []).length
+				&& this.parser.containment(current.refKeys, this.parser.refKeys(parsed)) === 0) {
+			let msg = `${PathUtils.filename(newPath)} cites none of the references of ${PathUtils.filename(current.path)}. Link it anyway?`;
+			if (current.mode === "mirror") {
+				msg += "\n\nIn mirror mode, items that the sync added earlier and that this document does not cite will be removed from the collection.";
+			}
+			if (!Services.prompt.confirm(win, this.TITLE, msg)) return false;
+		}
+		this.applyNewPath(link.id, newPath);
+		if (sync) {
+			const fresh = this.freshLink(link);
+			if (fresh) await this.syncLink(fresh, { force: true });
+		}
+		return true;
 	},
 
 	// ---------------------------------------------------------------- ZIP export
@@ -856,19 +1301,10 @@ WordCollections = {
 
 		async relink(win, linkID) {
 			const wc = Zotero.WordCollections;
-			const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
-			const fp = new FilePicker();
-			fp.init(win, "Choose the moved or renamed Word document", fp.modeOpen);
-			fp.appendFilter("Word documents", "*.docx");
-			const rv = await fp.show();
-			if (rv !== fp.returnOK) return;
 			const link = wc.getLinks().find(x => x.id === linkID);
 			if (!link) return;
-			link.path = fp.file;
-			link.lastMtime = 0;
-			wc.updateLink(link);
 			try {
-				await wc.syncLink(link, { force: true });
+				await wc.relinkInteractive(win, link);
 			}
 			catch (e) {
 				wc.showError(e);

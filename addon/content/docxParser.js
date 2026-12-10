@@ -180,7 +180,46 @@ var WordCollectionsParser = (function () {
 		return { type: "user", key: m[2] };
 	}
 
-	return { parseParts, parseItemURI, extractFieldCodes, parseCitationCode, decodeXML };
+	/**
+	 * The item keys a parsed document cites, used to recognise the same document
+	 * after it was renamed or moved.
+	 * @return {string[]}
+	 */
+	function refKeys(parsed) {
+		const keys = new Set();
+		for (const item of parsed.items) {
+			const p = parseItemURI(item.uris[0]);
+			if (p) keys.add(p.key);
+		}
+		return [...keys];
+	}
+
+	/**
+	 * Share of the old document's references that a candidate still cites (0 to 1).
+	 * Containment is used instead of Jaccard so a document that gained citations
+	 * after being renamed still matches.
+	 */
+	function containment(oldKeys, candidateKeys) {
+		if (!oldKeys || !oldKeys.length) return 0;
+		const cand = new Set(candidateKeys);
+		let shared = 0;
+		for (const k of oldKeys) if (cand.has(k)) shared++;
+		return shared / oldKeys.length;
+	}
+
+	/**
+	 * Pick the candidate that is clearly the moved document, or null.
+	 * @param {{path: string, containment: number}[]} scored
+	 */
+	function pickBestCandidate(scored, { minContainment = 0.5, margin = 0.2 } = {}) {
+		const ranked = scored.filter(c => c.containment >= minContainment)
+			.sort((a, b) => b.containment - a.containment);
+		if (!ranked.length) return null;
+		if (ranked.length > 1 && ranked[0].containment - ranked[1].containment < margin) return null;
+		return ranked[0];
+	}
+
+	return { parseParts, parseItemURI, extractFieldCodes, parseCitationCode, decodeXML, refKeys, containment, pickBestCandidate };
 })();
 
 if (typeof module !== "undefined" && module.exports) {

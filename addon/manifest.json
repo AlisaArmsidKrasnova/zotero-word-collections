@@ -1,7 +1,7 @@
 {
 	"manifest_version": 2,
 	"name": "Word Collections",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Build and sync Zotero collections from the citations in Word manuscripts, and export a collection's PDFs to one ZIP file.",
 	"author": "Alisa Armsid Krasnova",
 	"homepage_url": "https://github.com/AlisaArmsidKrasnova/zotero-word-collections",
