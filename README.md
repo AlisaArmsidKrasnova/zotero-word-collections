@@ -43,4 +43,14 @@ node --test tests/*.test.js   # parser and sync-rule tests
 scripts/build.sh               # builds build/word-collections-<version>.xpi
 ```
 
-To release: bump `version` in `addon/manifest.json` and `update.json`, build, and attach the `.xpi` to a GitHub release tagged `v<version>`.
+### Releasing
+
+Pushing a version tag publishes a release and updates the auto-update file. From the repo folder:
+
+```
+scripts/release.sh 0.3.0
+```
+
+This sets the version in `addon/manifest.json`, runs the tests, commits, tags `v0.3.0` and pushes. GitHub Actions (`.github/workflows/release.yml`) then builds the `.xpi`, creates the GitHub release and writes `update.json` with the new version and file hash. Installed copies of the plugin check `update.json` and update themselves. The repository must be public for this to work.
+
+When a new Zotero major version comes out and the plugin still works, raise `strict_max_version` (for example to `11.0.*`) in `addon/manifest.json` and in `update.json`, then release.

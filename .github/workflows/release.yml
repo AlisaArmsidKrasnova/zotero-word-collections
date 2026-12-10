@@ -1,0 +1,60 @@
+name: Release
+
+# Runs when a version tag such as v0.3.0 is pushed. Builds the .xpi, publishes
+# it as a GitHub release, and updates update.json so that installed copies of
+# the plugin find the new version.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check that the tag matches the plugin version
+        run: |
+          VERSION=$(node -p "require('./addon/manifest.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $VERSION in addon/manifest.json"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Run tests
+        run: node --test tests/*.test.js
+
+      - name: Build the plugin
+        run: scripts/build.sh
+
+      - name: Write the update manifest
+        run: |
+          XPI="build/word-collections-${VERSION}.xpi"
+          HASH=$(sha256sum "$XPI" | cut -d' ' -f1)
+          node scripts/write-update-manifest.js "$VERSION" "$HASH" "$GITHUB_REPOSITORY" /tmp/update.json
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "build/word-collections-${VERSION}.xpi" \
+            --title "$VERSION" --generate-notes
+
+      - name: Commit update.json to main
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          cp /tmp/update.json update.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update.json
+          git diff --cached --quiet || git commit -m "Update update.json for ${VERSION}"
+          git push origin main
