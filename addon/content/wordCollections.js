@@ -137,6 +137,30 @@ WordCollections = {
 			return icon;
 		};
 		view._wcPatched = true;
+		// Item counts are worked out when the pointer enters a row, so nothing
+		// is computed for rows that are never hovered.
+		const container = win.document.getElementById("collection-tree");
+		if (container) {
+			const handler = (event) => {
+				try {
+					const rowEl = event.target.closest && event.target.closest(".row");
+					if (!rowEl) return;
+					const m = /-row-(\d+)$/.exec(rowEl.id || "");
+					if (!m) return;
+					const row = view.getRow(Number(m[1]));
+					if (!row || !row.isCollection || !row.isCollection()) {
+						rowEl.removeAttribute("title");
+						return;
+					}
+					rowEl.title = wc.collectionTooltip(row.ref);
+				}
+				catch (e) {
+					Zotero.logError(e);
+				}
+			};
+			container.addEventListener("mouseover", handler);
+			view._wcHover = { container, handler };
+		}
 		if (view.tree) view.tree.invalidate();
 	},
 
@@ -146,6 +170,10 @@ WordCollections = {
 			if (view && view._wcPatched) {
 				delete view._getIcon;
 				delete view._wcPatched;
+				if (view._wcHover) {
+					view._wcHover.container.removeEventListener("mouseover", view._wcHover.handler);
+					delete view._wcHover;
+				}
 				if (view.tree) view.tree.invalidate();
 			}
 		}
@@ -170,24 +198,54 @@ WordCollections = {
 		const links = this.getLinksForCollection(row.ref);
 		if (!links.length) return;
 		icon.classList.add("wc-synced");
+		if (links.some(l => ["file-missing", "error", "warning", "collection-missing"].includes(l.status))) icon.classList.add("wc-warning");
+	},
+
+	syncLines(links) {
 		const lines = [];
-		let problem = false;
 		for (const l of links) {
 			const name = PathUtils.filename(l.path);
 			if (l.status === "file-missing") {
-				problem = true;
 				lines.push(`Word document not found: ${name}`);
 			}
 			else if (l.status === "error" || l.status === "warning") {
-				problem = true;
 				lines.push(`Synced with Word: ${name} (needs attention)`);
 			}
 			else {
 				lines.push(`Synced with Word: ${name} (${l.mode === "mirror" ? "mirror" : "add only"})`);
 			}
 		}
-		if (problem) icon.classList.add("wc-warning");
-		icon.title = lines.join("\n");
+		return lines;
+	},
+
+	/** Number of regular items (not stand-alone notes or attachments) in a set of ids. */
+	countRegularItems(ids) {
+		let n = 0;
+		for (const id of ids) {
+			const item = Zotero.Items.get(id);
+			if (item && item.isRegularItem()) n++;
+		}
+		return n;
+	},
+
+	collectionTooltip(collection) {
+		const lines = [];
+		const own = new Set(collection.getChildItems(true) || []);
+		const ownCount = this.countRegularItems(own);
+		let text = ownCount === 1 ? "1 item" : `${ownCount} items`;
+		const subs = collection.getDescendents(false, "collection") || [];
+		if (subs.length) {
+			const all = new Set(own);
+			for (const sub of subs) {
+				const c = Zotero.Collections.get(sub.id);
+				if (!c) continue;
+				for (const id of c.getChildItems(true) || []) all.add(id);
+			}
+			text += ` (${this.countRegularItems(all)} with subcollections)`;
+		}
+		lines.push(text);
+		lines.push(...this.syncLines(this.getLinksForCollection(collection)));
+		return lines.join("\n");
 	},
 
 	rebuildLinkIndex() {

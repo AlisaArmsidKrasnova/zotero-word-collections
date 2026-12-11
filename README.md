@@ -20,6 +20,7 @@ A Zotero 10 plugin that:
 - **Right-click a collection > Export PDFs to ZIP…** If the collection has subcollections, you can choose to include them.
 - **Synced collections** show a small solid blue dot (the colour of the folder outline) on their icon (orange if the document can't be found). Hover over it to see the document name and sync mode.
 - **Right-click a synced collection > Linked Word Document** to open the document, show it in its folder, sync now, relink a moved or renamed document, or stop syncing.
+- **Hover over any collection** to see how many items it holds, and the total including subcollections when it has any. For synced collections the tooltip also names the linked Word document.
 - **Zotero Settings > Word Collections** lists linked documents. You can change the sync mode, sync now, relink a moved or renamed document, or unlink.
 
 Linked documents are checked every minute while Zotero is open, and once at startup. Only saved changes count.
