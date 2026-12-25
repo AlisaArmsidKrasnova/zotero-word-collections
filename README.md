@@ -1,8 +1,8 @@
 # Word Collections for Zotero
 
-Tested on Windows.
+A plugin for Zotero 10 and 11. Tested on Windows.
 
-A Zotero 10 and 11 plugin that:
+What it does:
 
 1. **Builds a collection from a Word manuscript.** It reads the citations inserted with the Zotero Word plugin and puts the cited items into a new or existing collection.
 2. **Keeps that collection in sync (optional, one way: Word to Zotero).** When you save the document in Word, the collection updates. Two modes:
@@ -14,6 +14,8 @@ A Zotero 10 and 11 plugin that:
 
 1. Download the latest `.xpi` from [Releases](../../releases).
 2. In Zotero: Tools > Plugins, then the gear icon > Install Plugin From File, and choose the `.xpi`.
+
+Later versions install automatically. To get one right away, use the gear icon > Check for Updates.
 
 ## Use
 
@@ -48,17 +50,12 @@ scripts/build.sh               # builds build/word-collections-<version>.xpi
 
 ### Releasing
 
-Pushing a version tag publishes a release and updates the auto-update file. From the repo folder:
+1. Set the new version in `addon/manifest.json` and push to `main`.
+2. On GitHub, open Actions > Release > Run workflow on `main`.
 
-```
-scripts/release.sh 0.3.0
-```
+The workflow (`.github/workflows/release.yml`) runs the tests, builds the `.xpi`, creates the GitHub release with its tag, and writes `update.json`, which installed copies check for updates. `scripts/release.sh <version>` does the same from a computer that can push tags. The repository must be public.
 
-This sets the version in `addon/manifest.json`, runs the tests, commits, tags `v0.3.0` and pushes. GitHub Actions (`.github/workflows/release.yml`) then builds the `.xpi`, creates the GitHub release and writes `update.json` with the new version and file hash. Installed copies of the plugin check `update.json` and update themselves. The repository must be public for this to work.
-
-You can also release from GitHub. Set the version in `addon/manifest.json`, then open Actions > Release > Run workflow on `main`.
-
-When a new Zotero major version comes out and the plugin still works, raise `strict_max_version` (for example to `11.0.*`) in `addon/manifest.json` and in `update.json`, then release.
+When a new Zotero major version comes out, test the plugin in it before raising `strict_max_version` in `addon/manifest.json`, then release.
 
 ## Licence
 
