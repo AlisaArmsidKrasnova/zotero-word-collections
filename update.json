@@ -3,8 +3,9 @@
 		"word-collections@armsidkrasnova.github": {
 			"updates": [
 				{
-					"version": "0.2.2",
-					"update_link": "https://github.com/AlisaArmsidKrasnova/zotero-word-collections/releases/download/v0.2.2/word-collections-0.2.2.xpi",
+					"version": "0.2.3",
+					"update_link": "https://github.com/AlisaArmsidKrasnova/zotero-word-collections/releases/download/v0.2.3/word-collections-0.2.3.xpi",
+					"update_hash": "sha256:34c5533fc9b0bf0051dc3a374d2c8587bb875f5f96cce1bcc452213c6278d0f6",
 					"applications": {
 						"zotero": {
 							"strict_min_version": "10.0",
