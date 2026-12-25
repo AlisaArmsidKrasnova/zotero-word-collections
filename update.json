@@ -3,13 +3,13 @@
 		"word-collections@armsidkrasnova.github": {
 			"updates": [
 				{
-					"version": "0.2.3",
-					"update_link": "https://github.com/AlisaArmsidKrasnova/zotero-word-collections/releases/download/v0.2.3/word-collections-0.2.3.xpi",
-					"update_hash": "sha256:34c5533fc9b0bf0051dc3a374d2c8587bb875f5f96cce1bcc452213c6278d0f6",
+					"version": "0.3.0",
+					"update_link": "https://github.com/AlisaArmsidKrasnova/zotero-word-collections/releases/download/v0.3.0/word-collections-0.3.0.xpi",
+					"update_hash": "sha256:b664006c573592496626280c9d0176cb162448788f0d7b59779ef6cc93511a5c",
 					"applications": {
 						"zotero": {
 							"strict_min_version": "10.0",
-							"strict_max_version": "10.0.*"
+							"strict_max_version": "11.*"
 						}
 					}
 				}
