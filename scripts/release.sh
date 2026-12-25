@@ -20,7 +20,8 @@ fs.writeFileSync(p, JSON.stringify(m, null, '\t') + '\n');
 "
 node --test tests/*.test.js
 git add addon/manifest.json
-git commit -m "Release $version"
+# The manifest may already carry this version, so there may be nothing to commit
+git diff --cached --quiet || git commit -m "Release $version"
 git tag "v$version"
 git push origin main "v$version"
 echo "Pushed v$version. Follow the build under the Actions tab on GitHub."
