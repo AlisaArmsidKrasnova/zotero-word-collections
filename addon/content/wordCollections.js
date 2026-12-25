@@ -41,6 +41,7 @@ WordCollections = {
 		Zotero.PreferencePanes.register({
 			pluginID: this.id,
 			src: this.rootURI + "content/preferences.xhtml",
+			scripts: [this.rootURI + "content/prefPane.js"],
 			label: this.TITLE,
 			image: this.rootURI + "content/icon.svg"
 		});
@@ -93,7 +94,7 @@ WordCollections = {
 			link.href = this.rootURI + "content/collection-badge.css";
 			doc.documentElement.appendChild(link);
 		}
-		this.patchCollectionTree(window).catch(e => Zotero.logError(e));
+		this.patchCollectionTrees(window).catch(e => Zotero.logError(e));
 	},
 
 	removeFromWindow(window) {
@@ -102,10 +103,23 @@ WordCollections = {
 		if (ftl) ftl.remove();
 		const style = doc.getElementById("word-collections-style");
 		if (style) style.remove();
-		this.unpatchCollectionTree(window);
+		for (const view of this.collectionViews(window)) this.unpatchView(view);
 	},
 
 	// ---------------------------------------------------------------- synced-collection badge
+
+	/**
+	 * The collection trees of a main window. Zotero 11 can have one per library
+	 * tab, including none. Zotero 10 has exactly one.
+	 */
+	collectionViews(win) {
+		const pane = win.ZoteroPane;
+		if (!pane) return [];
+		const views = pane.libraryViews
+			? pane.libraryViews.map(v => v.collectionsView)
+			: [pane.collectionsView];
+		return views.filter(Boolean);
+	},
 
 	/**
 	 * Zotero has no API for collection icons, so the collection tree's icon
@@ -113,16 +127,21 @@ WordCollections = {
 	 * stylesheet turns into a small badge on the icon. Removing the wrapper
 	 * restores the original behaviour.
 	 */
-	async patchCollectionTree(win) {
+	async patchCollectionTrees(win) {
 		try {
 			await Zotero.uiReadyPromise;
 		}
 		catch (e) {}
-		let view = win.ZoteroPane && win.ZoteroPane.collectionsView;
-		for (let i = 0; !view && i < 50; i++) {
+		// In Zotero 11, trees that load later arrive through onLibraryViewLoad.
+		// Zotero 10 has no such hook, so wait for its one tree.
+		for (let i = 0; i < 50 && win.ZoteroPane && !win.ZoteroPane.libraryViews
+				&& !win.ZoteroPane.collectionsView; i++) {
 			await Zotero.Promise.delay(200);
-			view = win.ZoteroPane && win.ZoteroPane.collectionsView;
 		}
+		for (const view of this.collectionViews(win)) this.patchView(win, view);
+	},
+
+	patchView(win, view) {
 		if (!view || view._wcPatched) return;
 		const original = view._getIcon;
 		const wc = this;
@@ -139,7 +158,7 @@ WordCollections = {
 		view._wcPatched = true;
 		// Item counts are worked out when the pointer enters a row, so nothing
 		// is computed for rows that are never hovered.
-		const container = win.document.getElementById("collection-tree");
+		const container = win.document.getElementById(view.id || "collection-tree");
 		if (container) {
 			const handler = (event) => {
 				try {
@@ -164,18 +183,16 @@ WordCollections = {
 		if (view.tree) view.tree.invalidate();
 	},
 
-	unpatchCollectionTree(win) {
+	unpatchView(view) {
 		try {
-			const view = win.ZoteroPane && win.ZoteroPane.collectionsView;
-			if (view && view._wcPatched) {
-				delete view._getIcon;
-				delete view._wcPatched;
-				if (view._wcHover) {
-					view._wcHover.container.removeEventListener("mouseover", view._wcHover.handler);
-					delete view._wcHover;
-				}
-				if (view.tree) view.tree.invalidate();
+			if (!view || !view._wcPatched) return;
+			delete view._getIcon;
+			delete view._wcPatched;
+			if (view._wcHover) {
+				view._wcHover.container.removeEventListener("mouseover", view._wcHover.handler);
+				delete view._wcHover;
 			}
+			if (view.tree) view.tree.invalidate();
 		}
 		catch (e) {
 			Zotero.logError(e);
@@ -184,11 +201,12 @@ WordCollections = {
 
 	refreshCollectionTrees() {
 		for (const win of Zotero.getMainWindows()) {
-			try {
-				const view = win.ZoteroPane && win.ZoteroPane.collectionsView;
-				if (view && view.tree) view.tree.invalidate();
+			for (const view of this.collectionViews(win)) {
+				try {
+					if (view.tree) view.tree.invalidate();
+				}
+				catch (e) {}
 			}
-			catch (e) {}
 		}
 	},
 

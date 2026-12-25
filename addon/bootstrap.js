@@ -1,6 +1,8 @@
 /* global Zotero, Services, Components */
 var WordCollections;
 var chromeHandle;
+// The plugin's own global scope, where the other scripts are loaded
+var scope = this;
 
 function install() {}
 
@@ -12,8 +14,14 @@ async function startup({ id, version, rootURI }) {
 		["content", "zotero-word-collections", "content/"]
 	]);
 
-	Services.scriptloader.loadSubScript(rootURI + "content/docxParser.js");
-	Services.scriptloader.loadSubScript(rootURI + "content/wordCollections.js");
+	for (const script of ["docxParser.js", "wordCollections.js"]) {
+		// allowUnsafeURL: Zotero 11 otherwise refuses scripts inside the .xpi
+		Services.scriptloader.loadSubScriptWithOptions(rootURI + "content/" + script, {
+			target: scope,
+			ignoreCache: true,
+			allowUnsafeURL: true
+		});
+	}
 	WordCollections.init({ id, version, rootURI, parser: WordCollectionsParser });
 	await WordCollections.startup();
 }
@@ -24,6 +32,15 @@ function onMainWindowLoad({ window }) {
 
 function onMainWindowUnload({ window }) {
 	WordCollections.removeFromWindow(window);
+}
+
+// Zotero 11 only: a collection tree was opened or closed
+function onLibraryViewLoad({ window, libraryView }) {
+	WordCollections?.patchView(window, libraryView.collectionsView);
+}
+
+function onLibraryViewUnload({ libraryView }) {
+	WordCollections?.unpatchView(libraryView.collectionsView);
 }
 
 function shutdown() {

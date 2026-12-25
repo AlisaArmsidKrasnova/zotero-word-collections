@@ -138,3 +138,5 @@ var WordCollectionsDialog = {
 		this.io.dataOut = out;
 	}
 };
+
+window.addEventListener("load", () => WordCollectionsDialog.onLoad(), { once: true });

@@ -13,12 +13,9 @@
 	class="zotero-dialog"
 	title="Collection from Word Document"
 	width="560"
-	onload="WordCollectionsDialog.onLoad()"
 >
-	<script>
-		Services.scriptloader.loadSubScript('chrome://zotero/content/include.js', this);
-		Services.scriptloader.loadSubScript('chrome://zotero-word-collections/content/linkDialog.js', this);
-	</script>
+	<script src="chrome://zotero/content/include.js"/>
+	<script src="chrome://zotero-word-collections/content/linkDialog.js"/>
 
 	<dialog buttons="cancel,accept" buttonlabelaccept="Import">
 		<html:div class="wc-dialog">

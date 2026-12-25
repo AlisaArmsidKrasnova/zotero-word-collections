@@ -2,7 +2,7 @@
 
 Tested on Windows.
 
-A Zotero 10 plugin that:
+A Zotero 10 and 11 plugin that:
 
 1. **Builds a collection from a Word manuscript.** It reads the citations inserted with the Zotero Word plugin and puts the cited items into a new or existing collection.
 2. **Keeps that collection in sync (optional, one way: Word to Zotero).** When you save the document in Word, the collection updates. Two modes:
